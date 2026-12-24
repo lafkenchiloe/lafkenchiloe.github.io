@@ -37,8 +37,7 @@ h1{font-size:34px;line-height:1.08;font-weight:800;text-align:center;text-wrap:b
 .sellos li svg{width:76%}
 .sellos li.si{background:var(--azul)}
 .sellos li.ultimo{animation:sello .4s cubic-bezier(.2,.9,.3,1)}
-.sellos li.premio{grid-column:1/-1;aspect-ratio:auto;border-radius:10px;min-height:64px;color:var(--tinta);font-weight:800;font-size:23px}
-.sellos li.premio.si{color:#fff}
+.sellos li.premio{grid-column:1/-1;aspect-ratio:auto;border-radius:0;background:none;color:var(--tinta);font-size:19px}
 @keyframes sello{from{transform:scale(1.6) rotate(-12deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){.sellos li.ultimo{animation:none}}
 form>div{margin-bottom:16px}
@@ -49,7 +48,6 @@ form>div{margin-bottom:16px}
 .ayuda{font-size:16px;margin-top:6px}
 form button,#reintentar{width:100%}
 .nota{font-size:16px;margin-top:12px}
-.cond{border-top:1px solid var(--linea);padding-top:12px}
 #error{margin-bottom:14px}
 #cambiar{display:block;margin:18px auto 0}
 </style>
@@ -64,8 +62,7 @@ form button,#reintentar{width:100%}
       <p class="ayuda" id="ayuda">Solo los 8 números que siguen al 9.</p></div>
     <p id="error" class="error" role="alert" hidden></p>
     <button id="crear">Recibir mi sello</button>
-    <p class="nota">Al tocar el botón, acepta que guardemos su celular solo para esta tarjeta. Puede pedir que lo borremos.</p>
-    <p class="nota cond">1 sello por compra, máximo 1 al día. Válido solo para colaciones; no incluye servicio de compra ni transporte.</p>
+    <p class="nota">1 sello por compra, máximo 1 al día. Válido solo para colaciones; no incluye servicio de compra ni transporte.</p>
   </form>
   <ul class="sellos" id="sellos" hidden></ul>
   <button id="reintentar" type="button" hidden>Reintentar</button>
@@ -95,8 +92,9 @@ function pintar(r) {
     li.setAttribute('aria-label', 'Sello ' + i + (i <= llenos ? ', listo' : ', pendiente'));
     ul.appendChild(li);
   }
+  if (r.sellos >= r.meta) return;
   var p = document.createElement('li');
-  p.className = 'premio' + (r.sellos >= r.meta ? ' si' : '');
+  p.className = 'premio';
   p.textContent = (r.meta + 1) + 'ª compra: colación gratis';
   ul.appendChild(p);
 }
