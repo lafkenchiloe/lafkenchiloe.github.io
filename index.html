@@ -165,7 +165,9 @@ function mostrar(r) {
   solo(['sellos', 'cambiar']);
 }
 function formulario(error) {
-  textos('En su 7ª compra, una colación gratis', 'Escriba su celular solo esta vez.');
+  // Sin el código del QR, la página solo muestra la tarjeta: es el enlace que se envía por WhatsApp.
+  textos(codigo ? 'En su 7ª compra, una colación gratis' : 'Vea su tarjeta de colaciones', 'Escriba su celular solo esta vez.');
+  $('crear').textContent = codigo ? 'Recibir mi sello' : 'Ver mi tarjeta';
   $('error').textContent = error || ''; $('error').hidden = !error;
   solo(['form']);
 }
@@ -177,7 +179,7 @@ function entrar(yo, acepta) {
   pedir({ a: codigo ? 'sello' : 'ver', cel: yo.cel, c: codigo, acepta: acepta === true }).then(function (r) {
     $('crear').disabled = false;
     if (r.ok) { guardar(yo); mostrar(r); }
-    else if (r.nuevo) { guardar(null); formulario(r.error); }
+    else if (r.nuevo) { var habia = leer().cel; guardar(null); formulario(r.error || (codigo || habia ? '' : 'Ese celular no tiene tarjeta. Revise el número.')); }
     else if ($('form').hidden) { textos('No se sumó el sello', r.error); solo(['cambiar']); }
     else formulario(r.error);
   }).catch(function () {
@@ -189,8 +191,7 @@ function entrar(yo, acepta) {
 function inicio() {
   var yo = leer();
   if (yo.cel) { textos(codigo ? 'Sumando su sello…' : 'Abriendo su tarjeta…'); solo([]); entrar(yo); }
-  else if (codigo) formulario();
-  else { textos('Escanee el QR del local', 'Así recibe su sello.'); solo([]); }
+  else formulario();
 }
 // Deja solo los 8 números que van después del 9. Si el teléfono completa el número entero
 // o el cliente vuelve a escribir el 9, se quita lo que sobra al comienzo.
