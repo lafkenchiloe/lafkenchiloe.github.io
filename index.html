@@ -82,7 +82,10 @@ form button,#reintentar{width:100%}
 var API = 'https://script.google.com/macros/s/AKfycbxmjL8erZqEcQN5KHtJ-_IcQHPaiB5YzfH4ZhQaRQcupsGfytFffgxN0tofA9dJw248MQ/exec';
 var codigo = new URLSearchParams(location.search).get('c') || '';
 // Se quita el código de la barra: volver a abrir la página no suma, solo escanear.
-if (codigo) history.replaceState(null, '', location.pathname);
+// El enlace de WhatsApp trae el celular después de #: abre la tarjeta sin escribirlo.
+var delEnlace = /^#9\d{8}$/.test(location.hash) ? location.hash.slice(1) : '';
+if (codigo || delEnlace) history.replaceState(null, '', location.pathname);
+addEventListener('hashchange', function () { location.reload(); });
 
 function $(id) { return document.getElementById(id); }
 function leer() { try { return JSON.parse(localStorage.getItem('lafken')) || {}; } catch (e) { return {}; } }
@@ -189,7 +192,7 @@ function entrar(yo, acepta) {
   });
 }
 function inicio() {
-  var yo = leer();
+  var yo = delEnlace ? { cel: delEnlace } : leer();
   if (yo.cel) { textos(codigo ? 'Sumando su sello…' : 'Abriendo su tarjeta…'); solo([]); entrar(yo); }
   else formulario();
 }
@@ -210,7 +213,7 @@ $('form').addEventListener('submit', function (e) {
   entrar({ cel: '9' + n }, true);
 });
 $('reintentar').addEventListener('click', inicio);
-$('cambiar').addEventListener('click', function () { guardar(null); $('form').reset(); inicio(); });
+$('cambiar').addEventListener('click', function () { delEnlace = ''; guardar(null); $('form').reset(); inicio(); });
 $('adorno').appendChild(adorno());
 inicio();
 </script>
