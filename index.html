@@ -105,7 +105,7 @@ function mostrar(r) {
   else {
     var resto = faltan === 1 ? 'Le queda 1 compra para ganar su colación gratis.' : 'Le quedan ' + faltan + ' compras para ganar su colación gratis.';
     if (r.sumados) textos('¡Listo! Sello ' + r.sellos + ' de ' + r.meta, resto);
-    else textos('Lleva ' + r.sellos + ' de ' + r.meta + ' sellos', (r.ya ? 'Su sello de hoy ya está sumado. ' : '') + resto);
+    else textos('Lleva ' + r.sellos + ' de ' + r.meta + ' sellos', (!r.ya ? '' : r.sellos ? 'Su sello de hoy ya está sumado. ' : 'Desde mañana puede sumar otra vez. ') + resto);
   }
   // El número a la vista permite notar un error al escribirlo.
   $('cambiar').textContent = 'Tarjeta del ' + leer().cel.replace(/\D/g, '').slice(-9).replace(/(\d)(\d{4})(\d{4})/, '$1 $2 $3') + '. ¿No es la suya?';
