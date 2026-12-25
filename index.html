@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1d4653">
-<title>Tarjeta de sellos | Lafken Chiloé</title>
+<title>Tarjeta de fidelidad | Lafken Chiloé</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;800&family=Young+Serif&display=swap" rel="stylesheet">
@@ -51,7 +51,7 @@ form button,#reintentar{width:100%}
 .ayuda{font-size:16px;margin-top:5px}
 .nota{font-size:16px;margin-top:14px}
 #error{margin-bottom:14px}
-#cambiar{display:block;margin:12px 0 0;padding:0}
+#cambiar{display:block;margin:12px 0 0;padding:0;text-align:left}
 .pista,.avance,.puntos,.onda{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .pista{stroke:var(--pista);stroke-width:52}
 .avance{stroke:var(--avance);stroke-width:52}
@@ -199,12 +199,12 @@ function mostrar(r) {
     else textos('Lleva ' + r.sellos + ' de ' + r.meta + ' sellos', (!r.ya ? '' : r.sellos ? 'Su sello de hoy ya está sumado. ' : 'Desde mañana puede sumar otra vez. ') + resto);
   }
   // El número a la vista permite notar un error al escribirlo.
-  $('cambiar').textContent = 'Tarjeta del ' + leer().cel.replace(/\D/g, '').slice(-9).replace(/(\d)(\d{4})(\d{4})/, '$1 $2 $3') + '. ¿No es la suya?';
+  $('cambiar').textContent = 'Tarjeta de fidelidad del ' + leer().cel.replace(/\D/g, '').slice(-9).replace(/(\d)(\d{4})(\d{4})/, '$1 $2 $3') + '. ¿No es la suya?';
   solo(['sellos', 'cambiar']);
 }
 function formulario(error) {
   // Sin el código del QR, la página solo muestra la tarjeta: es el enlace que se envía por WhatsApp.
-  textos(codigo ? 'En su 7ª compra, una colación gratis' : 'Vea su tarjeta de colaciones', 'Escriba su celular solo esta vez.');
+  textos(codigo ? 'En su 7ª compra, una colación gratis' : 'Vea su tarjeta de fidelidad', (codigo ? 'Reciba su tarjeta de fidelidad. ' : '') + 'Escriba su celular solo esta vez.');
   $('crear').textContent = codigo ? 'Recibir mi sello' : 'Ver mi tarjeta';
   $('error').textContent = error || ''; $('error').hidden = !error;
   solo(['form']);
