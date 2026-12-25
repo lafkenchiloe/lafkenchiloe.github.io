@@ -37,7 +37,7 @@ h1{font:400 32px/1.1 "Young Serif",Georgia,serif;text-wrap:balance}
 .sellos{margin:22px 0 4px}
 .sellos svg{display:block;width:100%;max-width:350px;margin:0 auto}
 .numero{font:400 22px "Young Serif",Georgia,serif;text-anchor:middle}
-#adorno{display:none;position:absolute;top:44px;right:-34px;width:206px}
+#adorno{display:none;position:absolute;top:62px;right:24px;width:158px}
 .registro #adorno{display:block}
 .registro #titulo{margin-top:154px}
 form{margin-top:20px}
@@ -121,12 +121,21 @@ function svg(nombre, atributos, texto) {
   if (texto !== undefined) e.textContent = texto;
   return e;
 }
-// Espiral decorativa del registro y del cartel.
+// Círculo decorativo del registro: el mismo de la tarjeta, con sus 6 sellos y la 7ª al centro.
 function adorno() {
-  var d = '', s = svg('svg', { viewBox: '-128 -128 256 256', 'aria-hidden': 'true' });
-  for (var a = 0; a < 18.2; a += .05) { var r = 6 + a * 5.9; d += (d ? 'L' : 'M') + (r * Math.cos(a)).toFixed(1) + ' ' + (r * Math.sin(a)).toFixed(1); }
-  s.appendChild(svg('path', { d: d, fill: 'none', stroke: '#558a9a', 'stroke-width': 19, 'stroke-linecap': 'round' }));
-  s.appendChild(svg('path', { d: d, fill: 'none', stroke: '#fff', 'stroke-width': 2.5, 'stroke-dasharray': '1 8', 'stroke-linecap': 'round' }));
+  var s = svg('svg', { viewBox: '-155 -155 310 310', 'aria-hidden': 'true' }), ola = $('ola').content.querySelector('path').getAttribute('d');
+  s.appendChild(svg('circle', { r: 128, 'class': 'avance' }));
+  s.appendChild(svg('circle', { r: 128, 'class': 'puntos' }));
+  for (var i = 0; i < 6; i++) {
+    var g = (i * 60 - 90) * Math.PI / 180, x = 128 * Math.cos(g), y = 128 * Math.sin(g), sello = svg('g', { 'class': 'sello listo' });
+    sello.appendChild(svg('circle', { cx: x, cy: y, r: 23 }));
+    sello.appendChild(svg('path', { d: ola, 'fill-rule': 'evenodd', transform: 'translate(' + (x - 17.4) + ' ' + (y - 10.6) + ') scale(.064)' }));
+    s.appendChild(sello);
+  }
+  var centro = svg('g', { 'class': 'centro listo' });
+  centro.appendChild(svg('circle', { r: 58 }));
+  centro.appendChild(svg('text', { x: 0, y: 16, 'class': 'numero' }, '7ª'));
+  s.appendChild(centro);
   return s;
 }
 // Camino de los sellos: un círculo perfecto con los sellos a la misma distancia. El premio va al centro.
