@@ -29,7 +29,7 @@ button:disabled{opacity:.6;cursor:default}
 .error{color:var(--err)}
 </style>
 <style>
-/* Diseño Mar profundo: los sellos avanzan por un círculo y al final entran al centro. */
+/* Diseño Mar profundo: los sellos completan un círculo y el premio va al centro. */
 main.wrap{position:relative;overflow:hidden;padding:26px 24px 32px}
 .logo{width:190px;margin:0 0 26px}
 h1{font:400 32px/1.1 "Young Serif",Georgia,serif;text-wrap:balance}
@@ -62,7 +62,7 @@ form button,#reintentar{width:100%}
 .sello.listo circle{fill:#fff;stroke:#fff}
 .sello.listo path{fill:var(--ola)}
 .centro circle{fill:var(--centro)}
-.centro .numero{fill:var(--centro-texto);font-size:32px}
+.centro .numero{fill:var(--centro-texto);font-size:46px}
 .centro.listo circle{fill:#fff}
 .centro.listo .numero{fill:var(--tinta)}
 /* Fondo: azul oscuro con olas finas. */
@@ -129,14 +129,13 @@ function adorno() {
   s.appendChild(svg('path', { d: d, fill: 'none', stroke: '#fff', 'stroke-width': 2.5, 'stroke-dasharray': '1 8', 'stroke-linecap': 'round' }));
   return s;
 }
-// Camino de los sellos: un círculo parejo con todos los sellos y, al final, una curva que entra al centro.
-var CAMINO = [], ARCO = 285, ENTRADA = 135;
-for (var k = 0; k <= 420; k++) {
-  var u = Math.max(0, (k - ARCO) / ENTRADA), radio = 130 - 98 * u * u * (3 - 2 * u), g = (k - 90) * Math.PI / 180;
-  var x = radio * Math.cos(g), y = radio * Math.sin(g), q = CAMINO[k - 1];
-  CAMINO.push([x, y, q ? q[2] + Math.hypot(x - q[0], y - q[1]) : 0]);
+// Camino de los sellos: un círculo perfecto con los sellos a la misma distancia. El premio va al centro.
+var CAMINO = [];
+for (var k = 0; k <= 360; k++) {
+  var g = (k - 90) * Math.PI / 180;
+  CAMINO.push([128 * Math.cos(g), 128 * Math.sin(g), 128 * k * Math.PI / 180]);
 }
-function puntoDelSello(i, meta) { return Math.round(ARCO * (i - 1) / Math.max(meta - 1, 1)); }
+function puntoDelSello(i, meta) { return Math.round(360 * (i - 1) / meta); }
 function trazo(hasta) { return 'M' + CAMINO.slice(0, hasta + 1).map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L') + (hasta ? '' : 'h.01'); }
 
 function pintar(r) {
@@ -156,16 +155,16 @@ function pintar(r) {
       onda.animate([{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 900, delay: 1200 + espera, easing: 'ease-out' });
     });
   }
-  poner('path', { d: trazo(420), 'class': 'pista' });
+  poner('path', { d: trazo(360), 'class': 'pista' });
   if (llenos) {
-    var fin = completa ? 420 : puntoDelSello(llenos, r.meta), avance = poner('path', { d: trazo(fin), 'class': 'avance' });
+    var fin = completa ? 360 : puntoDelSello(llenos, r.meta), avance = poner('path', { d: trazo(fin), 'class': 'avance' });
     if (mover) {
       // Parte de los sellos que el cliente ya había visto.
       var largo = CAMINO[fin][2] + 1, previos = llenos - r.sumados, antes = previos > 0 ? CAMINO[puntoDelSello(previos, r.meta)][2] : 0;
       avance.animate([{ strokeDasharray: largo + ' ' + largo, strokeDashoffset: largo - antes }, { strokeDasharray: largo + ' ' + largo, strokeDashoffset: 0 }], { duration: 1100, easing: 'ease-in-out' });
     }
   }
-  poner('path', { d: trazo(420), 'class': 'puntos' });
+  poner('path', { d: trazo(360), 'class': 'puntos' });
   for (var i = 1; i <= r.meta; i++) {
     var p = CAMINO[puntoDelSello(i, r.meta)], listo = i <= llenos, sello = poner('g', { 'class': listo ? 'sello listo' : 'sello' });
     sello.appendChild(svg('circle', { cx: p[0], cy: p[1], r: 23 }));
@@ -174,9 +173,9 @@ function pintar(r) {
     if (r.sumados && i === llenos && !completa) caer(sello, p, 23);
   }
   var centro = poner('g', { 'class': completa ? 'centro listo' : 'centro' });
-  centro.appendChild(svg('circle', { cx: 0, cy: 0, r: 40 }));
-  centro.appendChild(svg('text', { x: 0, y: 11, 'class': 'numero' }, (r.meta + 1) + 'ª'));
-  if (r.sumados && completa) caer(centro, [0, 0], 40);
+  centro.appendChild(svg('circle', { cx: 0, cy: 0, r: 58 }));
+  centro.appendChild(svg('text', { x: 0, y: 16, 'class': 'numero' }, (r.meta + 1) + 'ª'));
+  if (r.sumados && completa) caer(centro, [0, 0], 58);
   $('sellos').textContent = '';
   $('sellos').appendChild(s);
   $('sellos').setAttribute('aria-label', llenos + ' de ' + r.meta + ' sellos');
@@ -184,7 +183,7 @@ function pintar(r) {
 function mostrar(r) {
   var faltan = r.meta - r.sellos;
   pintar(r);
-  if (faltan <= 0) textos('Llegó al centro', 'Su próxima colación es gratis. Muestre esta pantalla al pedirla.');
+  if (faltan <= 0) textos('¡Completó su tarjeta!', 'Su próxima colación es gratis. Muestre esta pantalla al pedirla.');
   else {
     var resto = faltan === 1 ? 'Le queda 1 compra para ganar su colación gratis.' : 'Le quedan ' + faltan + ' compras para ganar su colación gratis.';
     if (r.sumados) textos('¡Listo! Sello ' + r.sellos + ' de ' + r.meta, resto);
