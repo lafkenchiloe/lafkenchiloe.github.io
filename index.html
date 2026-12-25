@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d4653">
 <title>Tarjeta de sellos | Lafken Chiloé</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,7 +29,7 @@ button:disabled{opacity:.6;cursor:default}
 .error{color:var(--err)}
 </style>
 <style>
-/* Diseño Espiral: los sellos avanzan por la espiral del logo hasta el centro. */
+/* Diseño Mar profundo: los sellos avanzan por un círculo y al final entran al centro. */
 main.wrap{position:relative;overflow:hidden;padding:26px 24px 32px}
 .logo{width:190px;margin:0 0 26px}
 h1{font:400 32px/1.1 "Young Serif",Georgia,serif;text-wrap:balance}
@@ -36,9 +37,6 @@ h1{font:400 32px/1.1 "Young Serif",Georgia,serif;text-wrap:balance}
 .sellos{margin:22px 0 4px}
 .sellos svg{display:block;width:100%;max-width:350px;margin:0 auto}
 .numero{font:400 22px "Young Serif",Georgia,serif;text-anchor:middle}
-.ultimo{transform-box:fill-box;transform-origin:center;animation:sello .4s .75s cubic-bezier(.2,.9,.3,1) backwards}
-@keyframes sello{from{transform:scale(1.7);opacity:0}}
-@media (prefers-reduced-motion:reduce){.ultimo{animation:none}}
 #adorno{display:none;position:absolute;top:44px;right:-34px;width:206px}
 .registro #adorno{display:block}
 .registro #titulo{margin-top:154px}
@@ -54,9 +52,29 @@ form button,#reintentar{width:100%}
 .nota{font-size:16px;margin-top:14px}
 #error{margin-bottom:14px}
 #cambiar{display:block;margin:12px 0 0;padding:0}
-.completa{background:var(--tinta);color:#fff}
-.completa .logo,.completa button.link{color:#fff}
-.completa :focus-visible{outline-color:#fff}
+.pista,.avance,.puntos,.onda{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pista{stroke:var(--pista);stroke-width:52}
+.avance{stroke:var(--avance);stroke-width:52}
+.puntos{stroke:var(--puntos);stroke-width:2.5;stroke-dasharray:1 9}
+.onda{stroke:var(--onda);stroke-width:3;opacity:0}
+.sello circle{fill:var(--pista);stroke:var(--borde);stroke-width:2}
+.sello .numero{fill:var(--texto)}
+.sello.listo circle{fill:#fff;stroke:#fff}
+.sello.listo path{fill:var(--ola)}
+.centro circle{fill:var(--centro)}
+.centro .numero{fill:var(--centro-texto);font-size:32px}
+.centro.listo circle{fill:#fff}
+.centro.listo .numero{fill:var(--tinta)}
+/* Fondo: azul oscuro con olas finas. */
+:root{color-scheme:dark}
+body{--pista:#2f5f6e;--avance:#7fb4c1;--puntos:#ffffffb0;--onda:#fff;--borde:#7fb4c1;--ola:#1d4653;--centro:#0f323d;--centro-texto:#fff;--texto:#fff;--err:#ffc9bd;
+  min-height:100vh;color:#fff;background:#1d4653 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='125' height='108'%3E%3Cpath d='M-62.5 27Q-31.25 45 0 27T62.5 27T125 27T187.5 27M-62.5 81Q-31.25 63 0 81T62.5 81T125 81T187.5 81' fill='none' stroke='%23fff' stroke-opacity='.07' stroke-width='3'/%3E%3C/svg%3E")}
+.logo,button.link{color:#fff}
+button:not(.link){background:#a9c8cf;color:var(--tinta)}
+.num{border-color:#fff}
+.num span{color:var(--tinta)}
+.num:focus-within{border-color:#fff;outline-color:#7fb4c1}
+:focus-visible{outline-color:#fff}
 </style>
 </head>
 <body>
@@ -82,7 +100,7 @@ form button,#reintentar{width:100%}
 var API = 'https://script.google.com/macros/s/AKfycbxmjL8erZqEcQN5KHtJ-_IcQHPaiB5YzfH4ZhQaRQcupsGfytFffgxN0tofA9dJw248MQ/exec';
 var codigo = new URLSearchParams(location.search).get('c') || '';
 // Se quita el código de la barra: volver a abrir la página no suma, solo escanear.
-// El enlace de WhatsApp trae el celular después de #: abre la tarjeta sin escribirlo.
+// El enlace de WhatsApp trae el celular después de #: abre la tarjeta sin escribirlo y suma el sello del día.
 var delEnlace = /^#9\d{8}$/.test(location.hash) ? location.hash.slice(1) : '';
 if (codigo || delEnlace) history.replaceState(null, '', location.pathname);
 addEventListener('hashchange', function () { location.reload(); });
@@ -95,7 +113,6 @@ function solo(ids) {
   ['form', 'sellos', 'reintentar', 'cambiar'].forEach(function (i) { $(i).hidden = ids.indexOf(i) < 0; });
   $('condiciones').hidden = ids.indexOf('form') < 0 && ids.indexOf('sellos') < 0;
   document.body.classList.toggle('registro', ids.indexOf('form') >= 0);
-  if (ids.indexOf('sellos') < 0) document.body.classList.remove('completa');
 }
 
 function svg(nombre, atributos, texto) {
@@ -112,47 +129,57 @@ function adorno() {
   s.appendChild(svg('path', { d: d, fill: 'none', stroke: '#fff', 'stroke-width': 2.5, 'stroke-dasharray': '1 8', 'stroke-linecap': 'round' }));
   return s;
 }
-// Camino de los sellos, de afuera hacia el centro: cada punto guarda x, y y el largo recorrido.
-var CX = 196, CY = 440, CAMINO = [];
-for (var k = 0; k <= 250; k++) {
-  var g = -2.5 + k / 250 * 8.9, radio = 160 - k / 250 * 106, x = CX + radio * Math.cos(g), y = CY + radio * Math.sin(g) * 1.06, q = CAMINO[k - 1];
+// Camino de los sellos: un círculo parejo con todos los sellos y, al final, una curva que entra al centro.
+var CAMINO = [], ARCO = 285, ENTRADA = 135;
+for (var k = 0; k <= 420; k++) {
+  var u = Math.max(0, (k - ARCO) / ENTRADA), radio = 130 - 98 * u * u * (3 - 2 * u), g = (k - 90) * Math.PI / 180;
+  var x = radio * Math.cos(g), y = radio * Math.sin(g), q = CAMINO[k - 1];
   CAMINO.push([x, y, q ? q[2] + Math.hypot(x - q[0], y - q[1]) : 0]);
 }
-function puntoDelSello(i, meta) {
-  var a = CAMINO[4][2], b = CAMINO[232][2], largo = a + (b - a) * (i - 1) / Math.max(meta - 1, 1), k = 4;
-  while (k < 232 && CAMINO[k][2] < largo) k++;
-  return k;
-}
-function trazo(hasta) { return 'M' + CAMINO.slice(0, hasta + 1).map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L'); }
+function puntoDelSello(i, meta) { return Math.round(ARCO * (i - 1) / Math.max(meta - 1, 1)); }
+function trazo(hasta) { return 'M' + CAMINO.slice(0, hasta + 1).map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L') + (hasta ? '' : 'h.01'); }
 
 function pintar(r) {
   var llenos = Math.min(r.sellos, r.meta), completa = r.sellos >= r.meta;
-  var fondo = completa ? '#33687a' : '#eaf2f3', ola = $('ola').content.querySelector('path').getAttribute('d');
-  var s = svg('svg', { viewBox: '30 246 334 348', 'aria-hidden': 'true' });
-  function camino(hasta, color) { var p = svg('path', { d: trazo(hasta), fill: 'none', stroke: color, 'stroke-width': 60, 'stroke-linecap': 'round' }); s.appendChild(p); return p; }
-  camino(250, fondo);
+  var ola = $('ola').content.querySelector('path').getAttribute('d');
+  var s = svg('svg', { viewBox: '-162 -162 324 324', 'aria-hidden': 'true' });
+  var mover = r.sumados && s.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function poner(nombre, atributos, texto) { var e = svg(nombre, atributos, texto); s.appendChild(e); return e; }
+  // Al llegar un sello: el azul avanza, el sello cae en su lugar y salen dos ondas, como una gota en el mar.
+  function caer(e, p, radio) {
+    if (!mover) return;
+    e.style.transformBox = 'fill-box'; e.style.transformOrigin = 'center';
+    e.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.25)', offset: .6 }, { transform: 'scale(1)' }], { duration: 450, delay: 1000, easing: 'ease-out', fill: 'backwards' });
+    [0, 220].forEach(function (espera) {
+      var onda = poner('circle', { cx: p[0], cy: p[1], r: radio, 'class': 'onda' });
+      onda.style.transformBox = 'fill-box'; onda.style.transformOrigin = 'center';
+      onda.animate([{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 900, delay: 1200 + espera, easing: 'ease-out' });
+    });
+  }
+  poner('path', { d: trazo(420), 'class': 'pista' });
   if (llenos) {
-    var fin = completa ? 250 : puntoDelSello(llenos, r.meta), avance = camino(fin, '#558a9a');
-    // El azul avanza desde los sellos que el cliente ya había visto hasta el último.
-    if (r.sumados && avance.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    var fin = completa ? 420 : puntoDelSello(llenos, r.meta), avance = poner('path', { d: trazo(fin), 'class': 'avance' });
+    if (mover) {
+      // Parte de los sellos que el cliente ya había visto.
       var largo = CAMINO[fin][2] + 1, previos = llenos - r.sumados, antes = previos > 0 ? CAMINO[puntoDelSello(previos, r.meta)][2] : 0;
-      avance.animate([{ strokeDasharray: largo + ' ' + largo, strokeDashoffset: largo - antes }, { strokeDasharray: largo + ' ' + largo, strokeDashoffset: 0 }], { duration: 900, easing: 'ease-out' });
+      avance.animate([{ strokeDasharray: largo + ' ' + largo, strokeDashoffset: largo - antes }, { strokeDasharray: largo + ' ' + largo, strokeDashoffset: 0 }], { duration: 1100, easing: 'ease-in-out' });
     }
   }
-  s.appendChild(svg('path', { d: trazo(250), fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '1 9', 'stroke-linecap': 'round' }));
+  poner('path', { d: trazo(420), 'class': 'puntos' });
   for (var i = 1; i <= r.meta; i++) {
-    var p = CAMINO[puntoDelSello(i, r.meta)], listo = i <= llenos, sello = svg('g', r.sumados && i === llenos ? { 'class': 'ultimo' } : {});
-    sello.appendChild(svg('circle', { cx: p[0], cy: p[1], r: 24, fill: listo ? '#fff' : fondo, stroke: listo ? '#fff' : '#558a9a', 'stroke-width': 2 }));
-    if (listo) sello.appendChild(svg('path', { d: ola, 'fill-rule': 'evenodd', fill: completa ? '#1d4653' : '#558a9a', transform: 'translate(' + (p[0] - 18) + ' ' + (p[1] - 11) + ') scale(.066)' }));
-    else sello.appendChild(svg('text', { x: p[0], y: p[1] + 8, 'class': 'numero', fill: '#1d4653' }, i));
-    s.appendChild(sello);
+    var p = CAMINO[puntoDelSello(i, r.meta)], listo = i <= llenos, sello = poner('g', { 'class': listo ? 'sello listo' : 'sello' });
+    sello.appendChild(svg('circle', { cx: p[0], cy: p[1], r: 23 }));
+    if (listo) sello.appendChild(svg('path', { d: ola, 'fill-rule': 'evenodd', transform: 'translate(' + (p[0] - 17.4) + ' ' + (p[1] - 10.6) + ') scale(.064)' }));
+    else sello.appendChild(svg('text', { x: p[0], y: p[1] + 8, 'class': 'numero' }, i));
+    if (r.sumados && i === llenos && !completa) caer(sello, p, 23);
   }
-  s.appendChild(svg('circle', { cx: CX, cy: CY, r: completa ? 34 : 27, fill: completa ? '#fff' : '#1d4653' }));
-  s.appendChild(svg('text', { x: CX, y: CY + 8, 'class': 'numero', fill: completa ? '#1d4653' : '#fff' }, (r.meta + 1) + 'ª'));
+  var centro = poner('g', { 'class': completa ? 'centro listo' : 'centro' });
+  centro.appendChild(svg('circle', { cx: 0, cy: 0, r: 40 }));
+  centro.appendChild(svg('text', { x: 0, y: 11, 'class': 'numero' }, (r.meta + 1) + 'ª'));
+  if (r.sumados && completa) caer(centro, [0, 0], 40);
   $('sellos').textContent = '';
   $('sellos').appendChild(s);
   $('sellos').setAttribute('aria-label', llenos + ' de ' + r.meta + ' sellos');
-  document.body.classList.toggle('completa', completa);
 }
 function mostrar(r) {
   var faltan = r.meta - r.sellos;
@@ -179,12 +206,12 @@ function pedir(datos) {
   return fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify(datos) }).then(function (r) { return r.json(); });
 }
 function entrar(yo, acepta) {
-  pedir({ a: codigo ? 'sello' : 'ver', cel: yo.cel, c: codigo, acepta: acepta === true }).then(function (r) {
+  pedir({ a: codigo ? 'sello' : delEnlace && yo.cel === delEnlace ? 'enlace' : 'ver', cel: yo.cel, c: codigo, acepta: acepta === true }).then(function (r) {
     $('crear').disabled = false;
     if (r.ok) {
       // Si la familia sumó un sello desde el panel, se rellena la primera vez que el cliente abre su tarjeta.
       var previo = leer(), visto = previo.cel !== yo.cel ? 0 : previo.visto === undefined ? r.sellos : previo.visto;
-      if (!r.sumados && r.sellos > visto) { r.sumados = r.sellos - visto; r.ya = false; }
+      if (r.sellos > visto) { r.sumados = r.sellos - visto; r.ya = false; }
       guardar({ cel: yo.cel, visto: r.sellos }); mostrar(r);
     }
     else if (r.nuevo) { var habia = leer().cel; guardar(null); formulario(r.error || (codigo || habia ? '' : 'Ese celular no tiene tarjeta. Revise el número.')); }
