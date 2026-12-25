@@ -36,7 +36,7 @@ h1{font:400 32px/1.1 "Young Serif",Georgia,serif;text-wrap:balance}
 .sellos{margin:22px 0 4px}
 .sellos svg{display:block;width:100%;max-width:350px;margin:0 auto}
 .numero{font:400 22px "Young Serif",Georgia,serif;text-anchor:middle}
-.ultimo{transform-box:fill-box;transform-origin:center;animation:sello .35s .5s cubic-bezier(.2,.9,.3,1) backwards}
+.ultimo{transform-box:fill-box;transform-origin:center;animation:sello .4s .75s cubic-bezier(.2,.9,.3,1) backwards}
 @keyframes sello{from{transform:scale(1.7);opacity:0}}
 @media (prefers-reduced-motion:reduce){.ultimo{animation:none}}
 #adorno{display:none;position:absolute;top:44px;right:-34px;width:206px}
@@ -133,10 +133,10 @@ function pintar(r) {
   camino(250, fondo);
   if (llenos) {
     var fin = completa ? 250 : puntoDelSello(llenos, r.meta), avance = camino(fin, '#558a9a');
-    // El azul avanza desde el sello anterior hasta el nuevo.
+    // El azul avanza desde los sellos que el cliente ya había visto hasta el último.
     if (r.sumados && avance.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
-      var largo = CAMINO[fin][2] + 1, antes = llenos > 1 ? CAMINO[puntoDelSello(llenos - 1, r.meta)][2] : 0;
-      avance.animate([{ strokeDasharray: largo + ' ' + largo, strokeDashoffset: largo - antes }, { strokeDasharray: largo + ' ' + largo, strokeDashoffset: 0 }], { duration: 600, easing: 'ease-out' });
+      var largo = CAMINO[fin][2] + 1, previos = llenos - r.sumados, antes = previos > 0 ? CAMINO[puntoDelSello(previos, r.meta)][2] : 0;
+      avance.animate([{ strokeDasharray: largo + ' ' + largo, strokeDashoffset: largo - antes }, { strokeDasharray: largo + ' ' + largo, strokeDashoffset: 0 }], { duration: 900, easing: 'ease-out' });
     }
   }
   s.appendChild(svg('path', { d: trazo(250), fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '1 9', 'stroke-linecap': 'round' }));
@@ -181,7 +181,12 @@ function pedir(datos) {
 function entrar(yo, acepta) {
   pedir({ a: codigo ? 'sello' : 'ver', cel: yo.cel, c: codigo, acepta: acepta === true }).then(function (r) {
     $('crear').disabled = false;
-    if (r.ok) { guardar(yo); mostrar(r); }
+    if (r.ok) {
+      // Si la familia sumó un sello desde el panel, se rellena la primera vez que el cliente abre su tarjeta.
+      var previo = leer(), visto = previo.cel !== yo.cel ? 0 : previo.visto === undefined ? r.sellos : previo.visto;
+      if (!r.sumados && r.sellos > visto) { r.sumados = r.sellos - visto; r.ya = false; }
+      guardar({ cel: yo.cel, visto: r.sellos }); mostrar(r);
+    }
     else if (r.nuevo) { var habia = leer().cel; guardar(null); formulario(r.error || (codigo || habia ? '' : 'Ese celular no tiene tarjeta. Revise el número.')); }
     else if ($('form').hidden) { textos('No se sumó el sello', r.error); solo(['cambiar']); }
     else formulario(r.error);
