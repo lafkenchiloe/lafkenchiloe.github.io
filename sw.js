@@ -13,7 +13,7 @@ self.addEventListener('push', function (e) {
   var espera = new Promise(function (listo) { setTimeout(listo, 10000); });
   e.waitUntil(Promise.race([texto, espera]).catch(function () {}).then(function (r) {
     var x = r && r.ok && r.t ? r : RESPALDO;
-    return self.registration.showNotification(x.t, { body: x.m, icon: '/icono-192.png', badge: '/insignia-96.png', tag: 'lafken-promo', lang: 'es' });
+    return self.registration.showNotification(x.t, { body: x.m, icon: '/icono-aviso-192.png', badge: '/insignia-96.png', tag: 'lafken-promo', lang: 'es' });
   }));
 });
 
