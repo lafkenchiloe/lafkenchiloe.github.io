@@ -51,6 +51,10 @@ form button,#reintentar{width:100%}
 .ayuda{font-size:16px;margin-top:5px}
 .nota{font-size:16px;margin-top:14px}
 #error{margin-bottom:14px}
+#avisos{margin-top:18px}
+#avisos button{width:100%}
+#avisos p{font-size:16px;margin-top:8px}
+#avisos p.paso{font-size:18px}
 #cambiar{display:block;margin:12px 0 0;padding:0;text-align:left}
 .pista,.avance,.puntos,.onda{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .pista{stroke:var(--pista);stroke-width:52}
@@ -91,6 +95,11 @@ button:not(.link){background:#a9c8cf;color:var(--tinta)}
   </form>
   <div class="sellos" id="sellos" role="img" hidden></div>
   <p class="nota" id="condiciones" hidden>1 sello por compra, máximo 1 sello al día. Válido solo para colaciones; no incluye servicio de compras, transportes ni bajones.</p>
+  <div id="avisos" hidden>
+    <button id="activar" type="button">Activar avisos</button>
+    <p id="nota-avisos" role="status"></p>
+    <button id="apagar" type="button" class="link" hidden>Apagar avisos</button>
+  </div>
   <button id="reintentar" type="button" hidden>Reintentar</button>
   <button id="cambiar" type="button" class="link" hidden>No es mi tarjeta</button>
 </main>
@@ -102,7 +111,10 @@ var codigo = new URLSearchParams(location.search).get('c') || '';
 // Se quita el código de la barra: volver a abrir la página no suma, solo escanear.
 // El enlace de WhatsApp trae el celular después de #: abre la tarjeta sin escribirlo y suma el sello del día.
 var delEnlace = /^#9\d{8}$/.test(location.hash) ? location.hash.slice(1) : '';
-if (codigo || delEnlace) history.replaceState(null, '', location.pathname);
+// Enlace de prueba de los avisos: queda guardado en este celular.
+var prueba = new URLSearchParams(location.search).get('prueba') || '';
+try { if (prueba) localStorage.setItem('lafken-prueba', prueba); else prueba = localStorage.getItem('lafken-prueba') || ''; } catch (e) {}
+if (codigo || delEnlace || location.search) history.replaceState(null, '', location.pathname);
 addEventListener('hashchange', function () { location.reload(); });
 
 function $(id) { return document.getElementById(id); }
@@ -111,6 +123,7 @@ function guardar(v) { try { v ? localStorage.setItem('lafken', JSON.stringify(v)
 function textos(t, d) { $('titulo').textContent = t; $('detalle').textContent = d || ''; }
 function solo(ids) {
   ['form', 'sellos', 'reintentar', 'cambiar'].forEach(function (i) { $(i).hidden = ids.indexOf(i) < 0; });
+  $('avisos').hidden = true;
   $('condiciones').hidden = ids.indexOf('form') < 0 && ids.indexOf('sellos') < 0;
   document.body.classList.toggle('registro', ids.indexOf('form') >= 0);
 }
@@ -208,8 +221,80 @@ function formulario(error) {
   $('crear').textContent = codigo ? 'Recibir mi sello' : 'Ver mi tarjeta';
   $('error').textContent = error || ''; $('error').hidden = !error;
   solo(['form']);
+  // Se averigua antes, porque el celular solo permite preguntar en el mismo toque del botón.
+  if (codigo && !claveAvisos) pedir({ a: 'avisos' }).then(function (r) { claveAvisos = r.avisos || ''; }).catch(function () {});
+}
+
+/* Avisos al celular. No aparece nada mientras el servidor no mande la clave. */
+var claveAvisos = '', permiso = null;
+function hayAvisos() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function esIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1); }
+function suscripcion() { return navigator.serviceWorker.getRegistration('/').then(function (r) { return r ? r.pushManager.getSubscription() : null; }); }
+function verAvisos(estado, nota) {
+  $('avisos').hidden = false;
+  $('activar').hidden = estado !== 'ofrecer'; $('activar').disabled = false;
+  $('apagar').hidden = estado !== 'activos';
+  $('nota-avisos').textContent = nota; $('nota-avisos').className = estado === 'ofrecer' ? '' : 'paso';
+}
+var NOTA = 'Dos mensajes al mes de Lafken Chiloé. Puede apagarlos cuando quiera.';
+function avisos(clave) {
+  claveAvisos = clave || '';
+  if (!claveAvisos) return;
+  if (!document.querySelector('link[rel=manifest]')) [['manifest', '/manifest.json'], ['apple-touch-icon', '/icono-192.png']].forEach(function (x) {
+    var l = document.createElement('link'); l.rel = x[0]; l.href = x[1]; document.head.appendChild(l);
+  });
+  if (!hayAvisos()) {
+    if (esIphone() && !navigator.standalone) {
+      // La tarjeta de la pantalla de inicio no comparte datos con Safari: la dirección lleva el celular después de #.
+      history.replaceState(null, '', '/' + (prueba ? '?prueba=' + encodeURIComponent(prueba) : '') + '#' + leer().cel);
+      verAvisos('pasos', 'Para recibir avisos en iPhone: toque Compartir en Safari, elija “Agregar a inicio” y abra su tarjeta desde ese ícono.');
+    }
+    return;
+  }
+  if (permiso) { permiso.then(function (p) { permiso = null; if (p === 'granted') activarAvisos(); else avisos(clave); }); return; }
+  if (Notification.permission === 'denied') { if (prueba) verAvisos('bloqueados', 'Los avisos están bloqueados en este celular. Se permiten en los ajustes del navegador.'); return; }
+  suscripcion().then(function (s) {
+    if (s && Notification.permission === 'granted' && leer().avisos === s.endpoint) verAvisos('activos', 'Avisos activados en este celular.');
+    else verAvisos('ofrecer', NOTA);
+  }).catch(function () {});
+}
+/** En Android la pregunta sale junto con el botón del sello; el sello no espera la respuesta. */
+function preguntarAvisos() {
+  if (codigo && claveAvisos && hayAvisos() && !esIphone() && Notification.permission === 'default') permiso = Promise.resolve(Notification.requestPermission()).catch(function () { return 'default'; });
+}
+function claveEnBytes() { return Uint8Array.from(atob(claveAvisos.replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); }); }
+function activarAvisos() {
+  verAvisos('ofrecer', 'Activando…'); $('activar').disabled = true;
+  Promise.resolve(Notification.requestPermission()).then(function (p) {
+    if (p !== 'granted') throw p;
+    return navigator.serviceWorker.register('/sw.js');
+  }).then(function () { return navigator.serviceWorker.ready; }).then(function (r) {
+    var datos = { userVisibleOnly: true, applicationServerKey: claveEnBytes() };
+    // Si quedó una suscripción con otra clave, se cambia por una nueva.
+    return r.pushManager.subscribe(datos).catch(function () {
+      return r.pushManager.getSubscription().then(function (s) { return s && s.unsubscribe(); }).then(function () { return r.pushManager.subscribe(datos); });
+    });
+  }).then(function (s) {
+    return pedir({ a: 'activar', cel: leer().cel, s: s.endpoint }).then(function (r) {
+      if (!r.ok) throw r.error;
+      var y = leer(); y.avisos = s.endpoint; guardar(y);
+      verAvisos('activos', 'Avisos activados en este celular.');
+    });
+  }).catch(function (e) {
+    verAvisos('ofrecer', e === 'denied' ? 'El celular no dio permiso. Puede cambiarlo en los ajustes del navegador.' : e === 'default' ? NOTA : 'No se pudieron activar. Intente de nuevo.');
+  });
+}
+function apagarAvisos() {
+  $('apagar').disabled = true;
+  suscripcion().then(function (s) {
+    if (!s) return;
+    return pedir({ a: 'apagar', s: s.endpoint }).then(function () { return s.unsubscribe(); });
+  }).then(function () { var y = leer(); delete y.avisos; guardar(y); verAvisos('ofrecer', 'Avisos apagados. ' + NOTA); })
+    .catch(function () { $('nota-avisos').textContent = 'No se pudieron apagar. Intente de nuevo.'; })
+    .then(function () { $('apagar').disabled = false; });
 }
 function pedir(datos) {
+  if (prueba) datos.p = prueba;
   // Texto plano y sin sesión: así funciona igual con una o varias cuentas de Google en el celular.
   return fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify(datos) }).then(function (r) { return r.json(); });
 }
@@ -220,7 +305,9 @@ function entrar(yo, acepta) {
       // Si la familia sumó un sello desde el panel, se rellena la primera vez que el cliente abre su tarjeta.
       var previo = leer(), visto = previo.cel !== yo.cel ? 0 : previo.visto === undefined ? r.sellos : previo.visto;
       if (r.sellos > visto) { r.sumados = r.sellos - visto; r.ya = false; }
-      guardar({ cel: yo.cel, visto: r.sellos }); mostrar(r);
+      var nuevo = { cel: yo.cel, visto: r.sellos };
+      if (previo.avisos && previo.cel === yo.cel) nuevo.avisos = previo.avisos;
+      guardar(nuevo); mostrar(r); avisos(r.avisos);
     }
     else if (r.nuevo) { var habia = leer().cel; guardar(null); formulario(r.error || (codigo || habia ? '' : 'Ese celular no tiene tarjeta. Revise el número.')); }
     else if ($('form').hidden) { textos('No se sumó el sello', r.error); solo(['cambiar']); }
@@ -250,8 +337,11 @@ $('form').addEventListener('submit', function (e) {
   var n = ocho($('cel').value);
   if (n.length < 8) { var f = 8 - n.length; formulario(f === 8 ? 'Escriba su celular.' : f === 1 ? 'Falta 1 número.' : 'Faltan ' + f + ' números.'); $('cel').focus(); return; }
   $('crear').disabled = true;
+  preguntarAvisos();
   entrar({ cel: '9' + n }, true);
 });
+$('activar').addEventListener('click', activarAvisos);
+$('apagar').addEventListener('click', apagarAvisos);
 $('reintentar').addEventListener('click', inicio);
 $('cambiar').addEventListener('click', function () { delEnlace = ''; guardar(null); $('form').reset(); inicio(); });
 $('adorno').appendChild(adorno());
