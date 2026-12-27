@@ -92,6 +92,7 @@ button:not(.link){background:#a9c8cf;color:var(--tinta)}
       <p class="ayuda" id="ayuda">Solo los 8 números que siguen al 9.</p></div>
     <p id="error" class="error" role="alert" hidden></p>
     <button id="crear">Recibir mi sello</button>
+    <p id="nota-permiso" class="ayuda" hidden>Al tocarlo, su celular le preguntará si quiere recibir nuestras promociones, 2 veces al mes. Es opcional.</p>
   </form>
   <div class="sellos" id="sellos" role="img" hidden></div>
   <p class="nota" id="condiciones" hidden>1 sello por compra, máximo 1 sello al día. Válido solo para colaciones; no incluye servicio de compras, transportes ni bajones.</p>
@@ -222,7 +223,8 @@ function formulario(error) {
   $('error').textContent = error || ''; $('error').hidden = !error;
   solo(['form']);
   // Se averigua antes, porque el celular solo permite preguntar en el mismo toque del botón.
-  if (codigo && !claveAvisos) pedir({ a: 'avisos' }).then(function (r) { claveAvisos = r.avisos || ''; }).catch(function () {});
+  notaPermiso();
+  if (codigo && !claveAvisos) pedir({ a: 'avisos' }).then(function (r) { claveAvisos = r.avisos || ''; notaPermiso(); }).catch(function () {});
 }
 
 /* Avisos al celular. No aparece nada mientras el servidor no mande la clave. */
@@ -234,9 +236,10 @@ function verAvisos(estado, nota) {
   $('avisos').hidden = false;
   $('activar').hidden = estado !== 'ofrecer'; $('activar').disabled = false;
   $('apagar').hidden = estado !== 'activos';
-  $('nota-avisos').textContent = nota; $('nota-avisos').className = estado === 'ofrecer' ? '' : 'paso';
+  $('nota-avisos').textContent = nota; $('nota-avisos').className = estado === 'activos' || estado === 'pasos' ? 'paso' : '';
 }
-var NOTA = 'Dos mensajes al mes de Lafken Chiloé. Puede apagarlos cuando quiera.';
+var NOTA = 'Este botón es solo para recibir promociones de Lafken Chiloé, 2 veces al mes.';
+var ACTIVOS = 'Avisos activados. Recibirá nuestras promociones 2 veces al mes.';
 function avisos(clave) {
   claveAvisos = clave || '';
   if (!claveAvisos) return;
@@ -247,20 +250,22 @@ function avisos(clave) {
     if (esIphone() && !navigator.standalone) {
       // La tarjeta de la pantalla de inicio no comparte datos con Safari: la dirección lleva el celular después de #.
       history.replaceState(null, '', '/' + (prueba ? '?prueba=' + encodeURIComponent(prueba) : '') + '#' + leer().cel);
-      verAvisos('pasos', 'Para recibir avisos en iPhone: toque Compartir en Safari, elija “Agregar a inicio” y abra su tarjeta desde ese ícono.');
+      verAvisos('pasos', 'Para recibir promociones de Lafken Chiloé en su iPhone, 2 veces al mes: toque Compartir en Safari, elija “Agregar a inicio” y abra su tarjeta desde ese ícono.');
     }
     return;
   }
   if (permiso) { permiso.then(function (p) { permiso = null; if (p === 'granted') activarAvisos(); else avisos(clave); }); return; }
-  if (Notification.permission === 'denied') { if (prueba) verAvisos('bloqueados', 'Los avisos están bloqueados en este celular. Se permiten en los ajustes del navegador.'); return; }
+  if (Notification.permission === 'denied') { verAvisos('bloqueados', 'Si quiere recibir promociones, permita las notificaciones de esta página en los ajustes de su navegador.'); return; }
   suscripcion().then(function (s) {
-    if (s && Notification.permission === 'granted' && leer().avisos === s.endpoint) verAvisos('activos', 'Avisos activados en este celular.');
+    if (s && Notification.permission === 'granted' && leer().avisos === s.endpoint) verAvisos('activos', ACTIVOS);
     else verAvisos('ofrecer', NOTA);
   }).catch(function () {});
 }
 /** En Android la pregunta sale junto con el botón del sello; el sello no espera la respuesta. */
+function porPreguntar() { return !!codigo && !!claveAvisos && hayAvisos() && !esIphone() && Notification.permission === 'default'; }
+function notaPermiso() { $('nota-permiso').hidden = !porPreguntar(); }
 function preguntarAvisos() {
-  if (codigo && claveAvisos && hayAvisos() && !esIphone() && Notification.permission === 'default') permiso = Promise.resolve(Notification.requestPermission()).catch(function () { return 'default'; });
+  if (porPreguntar()) permiso = Promise.resolve(Notification.requestPermission()).catch(function () { return 'default'; });
 }
 function claveEnBytes() { return Uint8Array.from(atob(claveAvisos.replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); }); }
 function activarAvisos() {
@@ -278,7 +283,7 @@ function activarAvisos() {
     return pedir({ a: 'activar', cel: leer().cel, s: s.endpoint }).then(function (r) {
       if (!r.ok) throw r.error;
       var y = leer(); y.avisos = s.endpoint; guardar(y);
-      verAvisos('activos', 'Avisos activados en este celular.');
+      verAvisos('activos', ACTIVOS);
     });
   }).catch(function (e) {
     verAvisos('ofrecer', e === 'denied' ? 'El celular no dio permiso. Puede cambiarlo en los ajustes del navegador.' : e === 'default' ? NOTA : 'No se pudieron activar. Intente de nuevo.');
