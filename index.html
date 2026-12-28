@@ -37,6 +37,8 @@ h1{font:400 32px/1.1 "Young Serif",Georgia,serif;text-wrap:balance}
 #detalle{margin:8px 0 0;font-size:20px}
 .sellos{margin:22px 0 4px}
 .sellos svg{display:block;width:100%;max-width:350px;margin:0 auto;overflow:visible;pointer-events:none}
+#pedir{display:block;width:100%;margin:18px 0 0;position:relative}
+#nota-pedir{margin-top:8px}
 #oir{display:block;margin:6px auto 0;position:relative}
 .gratis{font:400 31px "Young Serif",Georgia,serif;text-anchor:middle;fill:#1d4653}
 .numero{font:400 22px "Young Serif",Georgia,serif;text-anchor:middle}
@@ -98,6 +100,8 @@ button:not(.link){background:#a9c8cf;color:var(--tinta)}
     <p id="nota-permiso" class="ayuda" hidden>Al tocarlo, su celular le preguntará si quiere recibir nuestras promociones, 2 veces al mes. Es opcional.</p>
   </form>
   <div class="sellos" id="sellos" role="img" hidden></div>
+  <button id="pedir" type="button" hidden>Hoy compré: sumar mi sello</button>
+  <p id="nota-pedir" class="error" role="alert" hidden></p>
   <button id="oir" type="button" class="link" hidden>Escuchar el mar</button>
   <p class="nota" id="condiciones" hidden>1 sello por compra, máximo 1 sello al día. Válido solo para colaciones; no incluye servicio de compras, transportes ni bajones.</p>
   <div id="avisos" hidden>
@@ -128,7 +132,7 @@ function guardar(v) { try { v ? localStorage.setItem('lafken', JSON.stringify(v)
 function textos(t, d, f) { $('titulo').textContent = t; $('detalle').textContent = d || ''; $('frase').textContent = f || ''; $('frase').hidden = !f; }
 function solo(ids) {
   ['form', 'sellos', 'reintentar', 'cambiar'].forEach(function (i) { $(i).hidden = ids.indexOf(i) < 0; });
-  $('avisos').hidden = $('oir').hidden = true;
+  $('avisos').hidden = $('oir').hidden = $('pedir').hidden = $('nota-pedir').hidden = true;
   $('condiciones').hidden = ids.indexOf('form') < 0 && ids.indexOf('sellos') < 0;
   document.body.classList.toggle('registro', ids.indexOf('form') >= 0);
 }
@@ -315,6 +319,8 @@ function mostrar(r) {
   // El número a la vista permite notar un error al escribirlo.
   $('cambiar').textContent = 'Tarjeta de fidelidad del ' + leer().cel.replace(/\D/g, '').slice(-9).replace(/(\d)(\d{4})(\d{4})/, '$1 $2 $3') + '. ¿No es la suya?';
   solo(['sellos', 'cambiar']);
+  // Sin el QR, el cliente puede pedir el sello de hoy; la familia lo confirma en el panel.
+  $('pedir').hidden = !r.pedir; $('pedir').disabled = false;
   $('oir').hidden = !(r.sumados || gratis);
   $('oir').onclick = function () { pintar(r); };
 }
@@ -405,17 +411,28 @@ function pedir(datos) {
   // Texto plano y sin sesión: así funciona igual con una o varias cuentas de Google en el celular.
   return fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify(datos) }).then(function (r) { return r.json(); });
 }
+function recibir(yo, r) {
+  // Si la familia sumó un sello desde el panel, se rellena la primera vez que el cliente abre su tarjeta.
+  var previo = leer(), visto = previo.cel !== yo.cel ? 0 : previo.visto === undefined ? r.sellos : previo.visto;
+  if (r.sellos > visto) { r.sumados = r.sellos - visto; r.ya = false; }
+  var nuevo = { cel: yo.cel, visto: r.sellos };
+  if (previo.avisos && previo.cel === yo.cel) nuevo.avisos = previo.avisos;
+  guardar(nuevo); mostrar(r); avisos(r.avisos);
+}
+function pedirSello() {
+  var yo = leer();
+  function falla(t) { $('pedir').disabled = false; $('nota-pedir').textContent = t; $('nota-pedir').hidden = false; }
+  $('pedir').disabled = true; $('nota-pedir').hidden = true;
+  // El toque del botón permite que después suene el mar.
+  prepararAudio().catch(function () {});
+  pedir({ a: 'pedir', cel: yo.cel }).then(function (r) {
+    if (r.ok) recibir({ cel: yo.cel }, r); else falla(r.error || 'No se pudo sumar. Intente de nuevo.');
+  }).catch(function () { falla('Sin conexión. Intente de nuevo.'); });
+}
 function entrar(yo, acepta) {
   pedir({ a: codigo ? 'sello' : delEnlace && yo.cel === delEnlace ? 'enlace' : 'ver', cel: yo.cel, c: codigo, acepta: acepta === true }).then(function (r) {
     $('crear').disabled = false;
-    if (r.ok) {
-      // Si la familia sumó un sello desde el panel, se rellena la primera vez que el cliente abre su tarjeta.
-      var previo = leer(), visto = previo.cel !== yo.cel ? 0 : previo.visto === undefined ? r.sellos : previo.visto;
-      if (r.sellos > visto) { r.sumados = r.sellos - visto; r.ya = false; }
-      var nuevo = { cel: yo.cel, visto: r.sellos };
-      if (previo.avisos && previo.cel === yo.cel) nuevo.avisos = previo.avisos;
-      guardar(nuevo); mostrar(r); avisos(r.avisos);
-    }
+    if (r.ok) recibir(yo, r);
     else if (r.nuevo) { var habia = leer().cel; guardar(null); formulario(r.error || (codigo || habia ? '' : 'Ese celular no tiene tarjeta. Revise el número.')); }
     else if ($('form').hidden) { textos('No se sumó el sello', r.error); solo(['cambiar']); }
     else formulario(r.error);
@@ -451,6 +468,7 @@ $('form').addEventListener('submit', function (e) {
 });
 $('activar').addEventListener('click', activarAvisos);
 $('apagar').addEventListener('click', apagarAvisos);
+$('pedir').addEventListener('click', pedirSello);
 $('reintentar').addEventListener('click', inicio);
 $('cambiar').addEventListener('click', function () { delEnlace = ''; guardar(null); $('form').reset(); inicio(); });
 $('adorno').appendChild(adorno());
